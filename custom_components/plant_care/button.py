@@ -7,7 +7,9 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import PlantCareConfigEntry
-from .const import KINDS
+from .const import FERTILIZE, KINDS, WATER
+
+KEYS = {WATER: "watered", FERTILIZE: "fertilized"}
 from .entity import PlantEntity
 from .manager import PlantCareManager
 
@@ -29,7 +31,7 @@ class CareButton(PlantEntity, ButtonEntity):
     """Log watering / fertilizing now."""
 
     def __init__(self, manager: PlantCareManager, plant_id: str, kind: str) -> None:
-        super().__init__(manager, plant_id, kind)
+        super().__init__(manager, plant_id, KEYS[kind])
         self.kind = kind
 
     async def async_press(self) -> None:

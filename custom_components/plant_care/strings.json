@@ -36,13 +36,17 @@
           "title": "Add plant",
           "data": {
             "name": "Name",
+            "object_id": "Entity ID",
             "area_id": "Room",
             "tag": "NFC tags",
-            "species_search": "Search species (OpenPlantBook)"
+            "species_search": "Search species (OpenPlantBook)",
+            "photo": "Photo"
           },
           "data_description": {
             "tag": "Scanning any of these tags opens the plant. Optional.",
-            "species_search": "E.g. \"monstera\". Optional; needs the OpenPlantBook integration."
+            "species_search": "E.g. \"monstera\". Optional; needs the OpenPlantBook integration.",
+            "object_id": "Base of the entity ids, e.g. snake_plant → sensor.snake_plant_last_watered. Empty = from the name. Changing it renames all entities of the plant.",
+            "photo": "Own photo. Without one, the OpenPlantBook picture is used."
           }
         },
         "reconfigure": {
@@ -50,9 +54,17 @@
           "description": "Current species: {species}. Leave the search empty to keep it.",
           "data": {
             "name": "Name",
+            "object_id": "Entity ID",
             "area_id": "Room",
             "tag": "NFC tags",
-            "species_search": "Search species (OpenPlantBook)"
+            "species_search": "Search species (OpenPlantBook)",
+            "photo": "Photo",
+            "remove_photo": "Remove photo"
+          },
+          "data_description": {
+            "object_id": "Base of the entity ids, e.g. snake_plant → sensor.snake_plant_last_watered. Empty = from the name. Changing it renames all entities of the plant.",
+            "photo": "Own photo. Without one, the OpenPlantBook picture is used.",
+            "tag": "Scanning any of these tags opens the plant. Optional."
           }
         },
         "species": {
@@ -74,7 +86,11 @@
         "invalid_tag": "An entity is not an NFC tag.",
         "tag_in_use": "A tag already belongs to another plant.",
         "openplantbook_missing": "The OpenPlantBook integration is not set up.",
-        "species_not_found": "OpenPlantBook found nothing for this search."
+        "species_not_found": "OpenPlantBook found nothing for this search.",
+        "name_in_use": "A plant with this name already exists.",
+        "invalid_object_id": "Only lowercase letters, digits and _ allowed.",
+        "object_id_in_use": "Another plant already uses this entity id.",
+        "invalid_photo": "The file is not a readable image."
       },
       "abort": {
         "reconfigure_successful": "Plant updated."
@@ -117,10 +133,10 @@
       }
     },
     "button": {
-      "water": {
+      "watered": {
         "name": "Watered"
       },
-      "fertilize": {
+      "fertilized": {
         "name": "Fertilized"
       }
     },
@@ -131,11 +147,24 @@
       "fertilize_interval": {
         "name": "Fertilizing interval"
       }
+    },
+    "image": {
+      "photo": {
+        "name": "Photo"
+      }
+    },
+    "select": {
+      "plant": {
+        "name": "Current plant"
+      }
     }
   },
   "exceptions": {
     "no_plants": {
       "message": "The target contains no Plant Care plant."
+    },
+    "unknown_plant": {
+      "message": "Unknown plant."
     }
   },
   "services": {

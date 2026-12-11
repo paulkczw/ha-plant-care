@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 import logging
+from pathlib import Path
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
@@ -13,12 +14,14 @@ from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.event import async_track_time_change
 from homeassistant.helpers.storage import Store
-from homeassistant.util import dt as dt_util
+from homeassistant.util import dt as dt_util, slugify
 
 from .const import (
+    CONF_AREA_ID,
+    CONF_OBJECT_ID,
+    CONF_PHOTO,
     CONF_SPECIES,
     CONF_SPECIES_DISPLAY,
-    CONF_AREA_ID,
     CONF_TAG_IDS,
     DOMAIN,
     EVENT_PLANT_SCANNED,
@@ -26,6 +29,7 @@ from .const import (
     INTERVAL_KEYS,
     KINDS,
     OPENPLANTBOOK,
+    PHOTO_DIR,
     PLANT_ENTITY_KEYS,
     SPECIES_MAX_AGE,
     STORAGE_VERSION,
@@ -41,9 +45,11 @@ class Plant:
 
     plant_id: str
     name: str
+    object_id: str
     tag_ids: list[str]
     species: str | None
     species_display: str | None
+    photo: str | None
     intervals: dict[str, int]
     last: dict[str, datetime | None]
 
@@ -70,6 +76,11 @@ def _parse(value: str | None) -> datetime | None:
     return dt_util.parse_datetime(value) if value else None
 
 
+def photo_path(hass: HomeAssistant, filename: str) -> Path:
+    """Absolute path of a stored plant photo."""
+    return Path(hass.config.path(PHOTO_DIR, filename))
+
+
 class PlantCareManager:
     """Holds plants, persists the care log and reacts to NFC tag scans."""
 
@@ -81,7 +92,12 @@ class PlantCareManager:
         self._store: Store[dict[str, Any]] = Store(
             hass, STORAGE_VERSION, f"{DOMAIN}.{entry.entry_id}"
         )
-        self._data: dict[str, Any] = {"plants": {}, "species": {}, "last_scan": None}
+        self._data: dict[str, Any] = {
+            "plants": {},
+            "species": {},
+            "last_scan": None,
+            "current": None,
+        }
         self._unsubs: list = []
 
     async def async_setup(self) -> None:
@@ -89,6 +105,7 @@ class PlantCareManager:
         if stored := await self._store.async_load():
             self._data.update(stored)
         self.load_plants()
+        await self.hass.async_add_executor_job(self._delete_unused_photos)
         self._unsubs.append(
             self.hass.bus.async_listen(EVENT_TAG_SCANNED, self._async_handle_tag)
         )
@@ -105,8 +122,12 @@ class PlantCareManager:
             self._unsubs.pop()()
 
     @callback
-    def load_plants(self) -> None:
-        """(Re)build plants from the entry's subentries."""
+    def load_plants(self) -> list[str]:
+        """(Re)build plants from the entry's subentries.
+
+        Returns photo files no longer used by any plant; delete them with
+        async_delete_photos.
+        """
         plants: dict[str, Plant] = {}
         for sid, sub in self.entry.subentries.items():
             if sub.subentry_type != SUBENTRY_PLANT:
@@ -115,18 +136,46 @@ class PlantCareManager:
             plants[sid] = Plant(
                 plant_id=sid,
                 name=sub.title,
+                object_id=sub.data.get(CONF_OBJECT_ID) or slugify(sub.title),
                 tag_ids=list(sub.data.get(CONF_TAG_IDS) or []),
                 species=sub.data.get(CONF_SPECIES),
                 species_display=sub.data.get(CONF_SPECIES_DISPLAY),
+                photo=sub.data.get(CONF_PHOTO),
                 intervals={k: int(sub.data[INTERVAL_KEYS[k]]) for k in KINDS},
                 last={k: _parse(log.get(k)) for k in KINDS},
             )
+        # photos no longer referenced by any plant (replaced or plant removed)
+        used = {p.photo for p in plants.values() if p.photo}
+        orphans = [
+            p.photo for p in self.plants.values() if p.photo and p.photo not in used
+        ]
         removed = set(self._data["plants"]) - set(plants)
         for sid in removed:
             del self._data["plants"][sid]
+        if self._data["current"] not in plants:
+            self._data["current"] = None
         if removed:
             self._save()
         self.plants = plants
+        return orphans
+
+    async def async_delete_photos(self, filenames: list[str]) -> None:
+        """Delete photo files."""
+        if filenames:
+            await self.hass.async_add_executor_job(self._delete_photos, filenames)
+
+    def _delete_unused_photos(self) -> None:
+        folder = Path(self.hass.config.path(PHOTO_DIR))
+        if not folder.is_dir():
+            return
+        used = {p.photo for p in self.plants.values() if p.photo}
+        for file in folder.glob("*.jpg"):
+            if file.name not in used:
+                file.unlink(missing_ok=True)
+
+    def _delete_photos(self, filenames: list[str]) -> None:
+        for name in filenames:
+            photo_path(self.hass, name).unlink(missing_ok=True)
 
     def structure(self) -> dict[str, tuple]:
         """Fields that require entity re-creation when they change."""
@@ -134,28 +183,6 @@ class PlantCareManager:
             sid: (p.name, tuple(p.tag_ids), p.species, p.species_display)
             for sid, p in self.plants.items()
         }
-
-    @callback
-    def async_sync_areas(self) -> None:
-        """Apply the area chosen in the plant flow to the plant device.
-
-        Only a changed flow value is applied, so an area set later on the
-        device itself is kept.
-        """
-        dev_reg = dr.async_get(self.hass)
-        for sid, sub in self.entry.subentries.items():
-            if sid not in self.plants or CONF_AREA_ID not in sub.data:
-                continue
-            area_id = sub.data[CONF_AREA_ID]
-            log = self._data["plants"].setdefault(sid, {})
-            if log.get("area_applied", "unset") == area_id:
-                continue
-            device = dev_reg.async_get_device(identifiers={(DOMAIN, sid)})
-            if device is None:
-                continue
-            dev_reg.async_update_device(device.id, area_id=area_id)
-            log["area_applied"] = area_id
-            self._save()
 
     @callback
     def async_update(self) -> None:
@@ -172,6 +199,39 @@ class PlantCareManager:
     @callback
     def _async_new_day(self, _now: datetime) -> None:
         self.async_update()
+
+    # ------------------------------------------------------------------ registry sync
+
+    @callback
+    def async_sync_registry(self) -> None:
+        """Apply area and entity id changes from the plant flow.
+
+        Only values changed in the flow are applied, so an area or entity id
+        changed later in the UI is kept.
+        """
+        dev_reg = dr.async_get(self.hass)
+        ent_reg = er.async_get(self.hass)
+        for sid, plant in self.plants.items():
+            sub = self.entry.subentries[sid]
+            log = self._data["plants"].setdefault(sid, {})
+            device = dev_reg.async_get_device(identifiers={(DOMAIN, sid)})
+            if device is None:
+                continue
+
+            area_id = sub.data.get(CONF_AREA_ID)
+            if CONF_AREA_ID in sub.data and log.get("area_applied", "unset") != area_id:
+                dev_reg.async_update_device(device.id, area_id=area_id)
+                log["area_applied"] = area_id
+                self._save()
+
+            if log.get("object_id_applied") != plant.object_id:
+                for platform, key in PLANT_ENTITY_KEYS:
+                    current = ent_reg.async_get_entity_id(platform, DOMAIN, f"{sid}_{key}")
+                    wanted = f"{platform}.{plant.object_id}_{key}"
+                    if current and current != wanted and not ent_reg.async_get(wanted):
+                        ent_reg.async_update_entity(current, new_entity_id=wanted)
+                log["object_id_applied"] = plant.object_id
+                self._save()
 
     # ------------------------------------------------------------------ care
 
@@ -202,6 +262,24 @@ class PlantCareManager:
         """Plants whose care of this kind is due, most overdue first."""
         due = [p for p in self.plants.values() if p.is_due(kind)]
         return sorted(due, key=lambda p: (-(p.days_overdue(kind) or 0), p.name))
+
+    # ------------------------------------------------------------------ current plant
+
+    @property
+    def current(self) -> Plant | None:
+        """Plant shown in dashboards (last scanned or selected)."""
+        return self.plants.get(self._data["current"])
+
+    @callback
+    def async_select(self, plant_id: str) -> None:
+        """Make a plant the current one."""
+        self._data["current"] = plant_id
+        self._save()
+        self.async_update()
+
+    def plant_by_name(self, name: str) -> Plant | None:
+        """Plant with this name."""
+        return next((p for p in self.plants.values() if p.name == name), None)
 
     # ------------------------------------------------------------------ lookup
 
@@ -245,6 +323,7 @@ class PlantCareManager:
             "entities": self.entity_ids(plant.plant_id),
         }
         self._data["last_scan"] = scan
+        self._data["current"] = plant.plant_id
         self._save()
         self.hass.bus.async_fire(EVENT_PLANT_SCANNED, scan, context=event.context)
         self.async_update()

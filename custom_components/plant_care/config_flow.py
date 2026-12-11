@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import re
 from typing import Any
+from uuid import uuid4
 
+from PIL import Image, ImageOps, UnidentifiedImageError
 import voluptuous as vol
 
 from homeassistant.config_entries import (
@@ -16,12 +19,17 @@ from homeassistant.config_entries import (
     SubentryFlowResult,
 )
 from homeassistant.const import CONF_NAME
-from homeassistant.core import callback
+from homeassistant.components.file_upload import process_uploaded_file
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import device_registry as dr
+from homeassistant.util import slugify
 from homeassistant.helpers.selector import (
     AreaSelector,
+    BooleanSelector,
     EntitySelector,
     EntitySelectorConfig,
+    FileSelector,
+    FileSelectorConfig,
     NumberSelector,
     NumberSelectorConfig,
     NumberSelectorMode,
@@ -36,17 +44,23 @@ from .const import (
     CONF_SPECIES,
     CONF_SPECIES_DISPLAY,
     CONF_AREA_ID,
+    CONF_OBJECT_ID,
+    CONF_PHOTO,
     CONF_TAG_IDS,
     CONF_WATER_INTERVAL,
     DEFAULT_FERTILIZE_INTERVAL,
     DEFAULT_WATER_INTERVAL,
     DOMAIN,
     OPENPLANTBOOK,
+    PHOTO_MAX_SIZE,
     SUBENTRY_PLANT,
 )
+from .manager import photo_path
 
 CONF_TAG = "tag"
 CONF_SPECIES_SEARCH = "species_search"
+CONF_REMOVE_PHOTO = "remove_photo"
+OBJECT_ID_RE = re.compile(r"^[a-z0-9]+(_[a-z0-9]+)*$")
 NO_SPECIES = "none"
 
 DAYS = NumberSelector(
@@ -54,6 +68,18 @@ DAYS = NumberSelector(
         min=1, max=365, step=1, mode=NumberSelectorMode.BOX, unit_of_measurement="d"
     )
 )
+
+
+def _save_photo(hass: HomeAssistant, file_id: str) -> str:
+    """Store an uploaded photo as a downscaled, upright JPEG; return its file name."""
+    with process_uploaded_file(hass, file_id) as src, Image.open(src) as img:
+        img = ImageOps.exif_transpose(img).convert("RGB")
+        img.thumbnail((PHOTO_MAX_SIZE, PHOTO_MAX_SIZE))
+        name = f"{uuid4().hex}.jpg"
+        dest = photo_path(hass, name)
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        img.save(dest, "JPEG", quality=85)
+    return name
 
 
 def _interval_schema(water: int, fertilize: int) -> vol.Schema:
@@ -140,13 +166,14 @@ class PlantSubentryFlow(ConfigSubentryFlow):
             if s.attributes.get("tag_id") in tag_ids
         ]
 
-    def _tag_in_use(self, tag_id: str) -> bool:
+    def _others(self) -> list:
         own = self._get_reconfigure_subentry().subentry_id if self._reconfiguring else None
-        return any(
-            tag_id in (sub.data.get(CONF_TAG_IDS) or [])
-            for sid, sub in self._get_entry().subentries.items()
-            if sid != own
-        )
+        return [
+            sub for sid, sub in self._get_entry().subentries.items() if sid != own
+        ]
+
+    def _tag_in_use(self, tag_id: str) -> bool:
+        return any(tag_id in (sub.data.get(CONF_TAG_IDS) or []) for sub in self._others())
 
     def _device_area(self) -> str | None:
         if not self._reconfiguring:
@@ -169,6 +196,7 @@ class PlantSubentryFlow(ConfigSubentryFlow):
         if not self._data:
             sub = self._get_reconfigure_subentry()
             self._data = dict(sub.data)
+            self._data.setdefault(CONF_OBJECT_ID, slugify(sub.title))
             self._name = sub.title
         return await self._async_step_plant("reconfigure", user_input)
 
@@ -178,7 +206,31 @@ class PlantSubentryFlow(ConfigSubentryFlow):
         errors: dict[str, str] = {}
         if user_input is not None:
             self._name = user_input[CONF_NAME].strip()
+            if any(sub.title == self._name for sub in self._others()):
+                errors[CONF_NAME] = "name_in_use"
+            object_id = (
+                (user_input.get(CONF_OBJECT_ID) or "").strip()
+                or (self._data.get(CONF_OBJECT_ID) if self._reconfiguring else None)
+                or slugify(self._name)
+            )
+            if not OBJECT_ID_RE.match(object_id):
+                errors[CONF_OBJECT_ID] = "invalid_object_id"
+            elif any(
+                (sub.data.get(CONF_OBJECT_ID) or slugify(sub.title)) == object_id
+                for sub in self._others()
+            ):
+                errors[CONF_OBJECT_ID] = "object_id_in_use"
+            self._data[CONF_OBJECT_ID] = object_id
             self._data[CONF_AREA_ID] = user_input.get(CONF_AREA_ID)
+            if user_input.get(CONF_REMOVE_PHOTO):
+                self._data[CONF_PHOTO] = None
+            if file_id := user_input.get(CONF_PHOTO):
+                try:
+                    self._data[CONF_PHOTO] = await self.hass.async_add_executor_job(
+                        _save_photo, self.hass, file_id
+                    )
+                except (OSError, ValueError, UnidentifiedImageError):
+                    errors[CONF_PHOTO] = "invalid_photo"
             self._species_results = {}
             tag_ids: list[str] = []
             for tag_entity in user_input.get(CONF_TAG) or []:
@@ -211,9 +263,12 @@ class PlantSubentryFlow(ConfigSubentryFlow):
                     return await self.async_step_species()
                 return await self.async_step_care()
 
-        schema = vol.Schema(
-            {
+        fields: dict[Any, Any] = {
                 vol.Required(CONF_NAME, default=self._name): TextSelector(),
+                vol.Optional(
+                    CONF_OBJECT_ID,
+                    description={"suggested_value": self._data.get(CONF_OBJECT_ID)},
+                ): TextSelector(),
                 vol.Optional(
                     CONF_AREA_ID, description={"suggested_value": self._device_area()}
                 ): AreaSelector(),
@@ -226,11 +281,13 @@ class PlantSubentryFlow(ConfigSubentryFlow):
                     },
                 ): EntitySelector(EntitySelectorConfig(domain="tag", multiple=True)),
                 vol.Optional(CONF_SPECIES_SEARCH): TextSelector(),
-            }
-        )
+                vol.Optional(CONF_PHOTO): FileSelector(FileSelectorConfig(accept="image/*")),
+        }
+        if self._data.get(CONF_PHOTO):
+            fields[vol.Optional(CONF_REMOVE_PHOTO, default=False)] = BooleanSelector()
         return self.async_show_form(
             step_id=step_id,
-            data_schema=schema,
+            data_schema=vol.Schema(fields),
             errors=errors,
             description_placeholders={
                 "species": self._data.get(CONF_SPECIES_DISPLAY) or "-"
@@ -286,6 +343,8 @@ class PlantSubentryFlow(ConfigSubentryFlow):
         if user_input is not None:
             self._data.update({k: int(v) for k, v in user_input.items()})
             data = {
+                CONF_OBJECT_ID: self._data[CONF_OBJECT_ID],
+                CONF_PHOTO: self._data.get(CONF_PHOTO),
                 CONF_TAG_IDS: self._data.get(CONF_TAG_IDS) or [],
                 CONF_AREA_ID: self._data.get(CONF_AREA_ID),
                 CONF_SPECIES: self._data.get(CONF_SPECIES),

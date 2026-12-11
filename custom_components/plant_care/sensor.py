@@ -121,7 +121,7 @@ class LastScannedSensor(HubEntity, SensorEntity):
     """Plant of the most recent NFC tag scan; attributes hold its entity ids."""
 
     def __init__(self, manager: PlantCareManager) -> None:
-        super().__init__(manager, "last_scanned")
+        super().__init__(manager, "last_scanned", "sensor")
 
     @property
     def native_value(self) -> str | None:
@@ -144,7 +144,7 @@ class DuePlantsSensor(HubEntity, SensorEntity):
     """Number of plants needing water / fertilizer, names as attribute."""
 
     def __init__(self, manager: PlantCareManager, kind: str) -> None:
-        super().__init__(manager, DUE_KEYS[kind])
+        super().__init__(manager, DUE_KEYS[kind], "sensor")
         self.kind = kind
 
     @property

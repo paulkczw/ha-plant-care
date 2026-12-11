@@ -47,7 +47,7 @@ async def test_hub_flow(hass: HomeAssistant) -> None:
 async def test_entities_created(hass: HomeAssistant, setup: MockConfigEntry) -> None:
     assert hass.states.get("sensor.aloe_last_watered").state == STATE_UNKNOWN
     assert hass.states.get("binary_sensor.aloe_needs_water").state == STATE_UNKNOWN
-    assert hass.states.get("number.aloe_watering_interval").state == "21"
+    assert hass.states.get("number.aloe_water_interval").state == "21"
     assert hass.states.get("button.aloe_watered")
     # species sensor only for plants with a species, filled from OpenPlantBook
     assert hass.states.get("sensor.aloe_species") is None
@@ -56,7 +56,7 @@ async def test_entities_created(hass: HomeAssistant, setup: MockConfigEntry) -> 
     assert species.attributes["min_temp"] == 12
     assert species.attributes["entity_picture"] == "https://example.com/monstera.jpg"
     assert species.attributes["common_names"] == ["Fensterblatt"]
-    assert hass.states.get("sensor.plant_care_plants_needing_water").state == "0"
+    assert hass.states.get("sensor.plant_care_plants_need_water").state == "0"
 
 
 async def test_button_and_due(
@@ -75,7 +75,7 @@ async def test_button_and_due(
     async_fire_time_changed(hass, dt_util.now())
     await hass.async_block_till_done()
     assert hass.states.get("binary_sensor.monstera_needs_water").state == STATE_ON
-    due = hass.states.get("sensor.plant_care_plants_needing_water")
+    due = hass.states.get("sensor.plant_care_plants_need_water")
     assert due.state == "1"
     assert due.attributes["plants"] == ["Monstera"]
     assert due.attributes["overdue_days"] == {"Monstera": 0}
@@ -134,7 +134,7 @@ async def test_tag_scan(hass: HomeAssistant, setup: MockConfigEntry) -> None:
     assert scanned.attributes["scanned_by_device_id"] == "phone"
     assert scanned.attributes["device_id"] == plant_device(hass, setup, "Aloe").id
     assert scanned.attributes["entities"]["last_watered"] == "sensor.aloe_last_watered"
-    assert scanned.attributes["entities"]["water"] == "button.aloe_watered"
+    assert scanned.attributes["entities"]["watered"] == "button.aloe_watered"
 
 
 async def test_interval_number_no_reload(hass: HomeAssistant, setup: MockConfigEntry) -> None:
@@ -142,11 +142,11 @@ async def test_interval_number_no_reload(hass: HomeAssistant, setup: MockConfigE
         "button", "press", {"entity_id": "button.aloe_watered"}, blocking=True
     )
     await hass.services.async_call(
-        "number", "set_value", {"entity_id": "number.aloe_watering_interval", "value": 3},
+        "number", "set_value", {"entity_id": "number.aloe_water_interval", "value": 3},
         blocking=True,
     )
     await hass.async_block_till_done()
-    assert hass.states.get("number.aloe_watering_interval").state == "3"
+    assert hass.states.get("number.aloe_water_interval").state == "3"
     expected = (dt_util.now().date() + timedelta(days=3)).isoformat()
     assert hass.states.get("sensor.aloe_next_watering").state == expected
     sub = next(s for s in setup.subentries.values() if s.title == "Aloe")
@@ -189,7 +189,7 @@ async def test_add_plant_with_species(hass: HomeAssistant, setup: MockConfigEntr
     assert result["type"] is FlowResultType.CREATE_ENTRY
     await hass.async_block_till_done()
 
-    assert hass.states.get("number.monstera_2_watering_interval").state == "9"
+    assert hass.states.get("number.monstera_2_water_interval").state == "9"
     assert hass.states.get("sensor.monstera_2_species").state == "Monstera deliciosa"
     assert plant_device(hass, setup, "Monstera 2").area_id == area.id
     for tag in ("new-tag", "new-tag-2"):

@@ -11,16 +11,20 @@ Every plant is one entry in the UI. Adding, renaming or removing a plant creates
 
 ## Features
 
+- **English entity ids** regardless of the UI language, based on a per-plant *Entity ID* (e.g. `snake_plant`). Changing it renames all entities of the plant.
+- **Own photo** per plant, uploaded in the plant form (downscaled to 1024 px); `image.<plant>_photo` falls back to the OpenPlantBook picture.
+- **Current plant** `select.plant_care_plant`: set by NFC scans or dashboards; attribute `entities` holds the entity ids of the selected plant, so one popup serves all plants.
 - **One device per plant** with:
   - `sensor.<plant>_last_watered` / `_last_fertilized` (timestamp)
   - `sensor.<plant>_next_watering` / `_next_fertilizing` (date, attribute `days_overdue`)
   - `binary_sensor.<plant>_needs_water` / `_needs_fertilizer` (on when due, updates at midnight)
   - `button.<plant>_watered` / `_fertilized` (log care now)
-  - `number.<plant>_watering_interval` / `_fertilizing_interval` (days)
+  - `number.<plant>_water_interval` / `_fertilize_interval` (days)
+  - `image.<plant>_photo`
   - `sensor.<plant>_species` with OpenPlantBook ranges (temperature, humidity, soil moisture, light) and picture, when a species is set
 - **Rooms**: pick a room when adding a plant; it becomes the area of the plant device, so area/floor filters, targets and dashboards work. Moving the device in the UI later is kept.
 - **NFC tags**: link one or more tags to a plant. A scan updates `sensor.plant_care_last_scanned` (attributes: plant device, all its entity ids, scanning phone, user) and fires the event `plant_care_scanned`.
-- **Summary sensors** `sensor.plant_care_plants_needing_water` / `_fertilizer`: count, plus plant names and overdue days as attributes. One reminder automation covers all plants.
+- **Summary sensors** `sensor.plant_care_plants_need_water` / `_fertilizer`: count, plus plant names and overdue days as attributes. One reminder automation covers all plants.
 - **Similar plants**: when you add a plant of a species you already have, its intervals are prefilled from the existing one.
 - **Action `plant_care.log_care`**: log water / fertilize / both for plants targeted by device, entity, area, floor or label, optionally backdated with `when`.
 
@@ -43,7 +47,7 @@ Manual: copy `custom_components/plant_care` into your `config/custom_components/
 
    [![Open your Home Assistant instance and start setting up Plant Care.][config-flow-badge]][config-flow-url]
 
-2. On the Plant Care entry, **Add plant**: name, room (optional), NFC tags (optional, several allowed), species search (optional), intervals.
+2. On the Plant Care entry, **Add plant**: name, entity id, room, NFC tags (several allowed), species search, photo (all optional except the name), then intervals.
 3. Rename or change a plant with the plant's **Reconfigure** menu; remove it with **Delete**. Entity ids stay the same on rename.
 
 Changing an interval through its `number` entity also updates the plant's configuration.
@@ -75,13 +79,13 @@ triggers:
     at: "18:00:00"
 conditions:
   - condition: numeric_state
-    entity_id: sensor.plant_care_plants_needing_water
+    entity_id: sensor.plant_care_plants_need_water
     above: 0
 actions:
   - action: notify.mobile_app_phone
     data:
       title: Plants need water
-      message: "{{ state_attr('sensor.plant_care_plants_needing_water', 'plants') | join(', ') }}"
+      message: "{{ state_attr('sensor.plant_care_plants_need_water', 'plants') | join(', ') }}"
 ```
 
 Water all plants in the living room:
