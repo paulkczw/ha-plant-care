@@ -1,0 +1,92 @@
+# Plant Care
+
+A Home Assistant custom integration to keep track of watering and fertilizing your house plants, with NFC tags and [OpenPlantBook](https://open.plantbook.io/) species data.
+
+Every plant is one entry in the UI. Adding, renaming or removing a plant creates, renames or removes its device and all its entities: no helpers, no per-plant automations.
+
+## Features
+
+- **One device per plant** with:
+  - `sensor.<plant>_last_watered` / `_last_fertilized` (timestamp)
+  - `sensor.<plant>_next_watering` / `_next_fertilizing` (date, attribute `days_overdue`)
+  - `binary_sensor.<plant>_needs_water` / `_needs_fertilizer` (on when due, updates at midnight)
+  - `button.<plant>_watered` / `_fertilized` (log care now)
+  - `number.<plant>_watering_interval` / `_fertilizing_interval` (days)
+  - `sensor.<plant>_species` with OpenPlantBook ranges (temperature, humidity, soil moisture, light) and picture, when a species is set
+- **NFC tags**: link a tag to a plant. A scan updates `sensor.plant_care_last_scanned` (attributes: plant device, all its entity ids, scanning phone, user) and fires the event `plant_care_scanned`.
+- **Summary sensors** `sensor.plant_care_plants_needing_water` / `_fertilizer`: count, plus plant names and overdue days as attributes. One reminder automation covers all plants.
+- **Similar plants**: when you add a plant of a species you already have, its intervals are prefilled from the existing one.
+- **Action `plant_care.log_care`**: log water / fertilize / both for plants targeted by device, entity, area, floor or label, optionally backdated with `when`.
+
+## Requirements
+
+- Home Assistant 2026.2 or newer
+- Optional: the [OpenPlantBook integration](https://github.com/Olen/home-assistant-openplantbook) for species search and data. Plant Care calls its `openplantbook.search` / `openplantbook.get` actions, so no extra API key is needed.
+
+## Installation
+
+HACS: add this repository as a custom repository (type *Integration*), install **Plant Care**, restart Home Assistant.
+
+Manual: copy `custom_components/plant_care` into your `config/custom_components/` and restart.
+
+## Setup
+
+1. **Settings → Devices & services → Add integration → Plant Care**, set the default intervals.
+2. On the Plant Care entry, **Add plant**: name, NFC tag (optional), species search (optional), intervals.
+3. Rename or change a plant with the plant's **Reconfigure** menu; remove it with **Delete**. Entity ids stay the same on rename.
+
+Changing an interval through its `number` entity also updates the plant's configuration.
+
+## Examples
+
+Open a dashboard popup on the phone that scanned the tag (Android):
+
+```yaml
+triggers:
+  - trigger: event
+    event_type: plant_care_scanned
+actions:
+  - action: notify.mobile_app_{{ device_attr(trigger.event.data.scanned_by_device_id, 'name') | slugify }}
+    data:
+      message: command_activity
+      data:
+        intent_action: android.intent.action.VIEW
+        intent_uri: homeassistant://navigate/lovelace/plants#plant
+```
+
+The popup reads `sensor.plant_care_last_scanned` and its `entities` attribute to show and log the scanned plant.
+
+Daily reminder:
+
+```yaml
+triggers:
+  - trigger: time
+    at: "18:00:00"
+conditions:
+  - condition: numeric_state
+    entity_id: sensor.plant_care_plants_needing_water
+    above: 0
+actions:
+  - action: notify.mobile_app_phone
+    data:
+      title: Plants need water
+      message: "{{ state_attr('sensor.plant_care_plants_needing_water', 'plants') | join(', ') }}"
+```
+
+Water all plants in the living room:
+
+```yaml
+action: plant_care.log_care
+target:
+  area_id: living_room
+data:
+  kind: water
+```
+
+## Development
+
+```bash
+uv venv --python 3.13 .venv
+uv pip install --python .venv -r requirements_test.txt
+.venv/bin/python -m pytest
+```

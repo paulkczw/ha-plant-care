@@ -1,0 +1,125 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Plant Care",
+        "description": "Standard-Intervalle für neue Pflanzen. Pflanzen fügst du danach mit \"Pflanze hinzufügen\" hinzu.",
+        "data": {
+          "water_interval": "Gießen alle",
+          "fertilize_interval": "Düngen alle"
+        }
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "Plant Care ist schon eingerichtet. Füge Pflanzen zum bestehenden Eintrag hinzu."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Standard-Intervalle",
+        "data": {
+          "water_interval": "Gießen alle",
+          "fertilize_interval": "Düngen alle"
+        }
+      }
+    }
+  },
+  "config_subentries": {
+    "plant": {
+      "initiate_flow": {
+        "user": "Pflanze hinzufügen"
+      },
+      "entry_type": "Pflanze",
+      "step": {
+        "user": {
+          "title": "Pflanze hinzufügen",
+          "data": {
+            "name": "Name",
+            "tag": "NFC-Tag",
+            "species_search": "Art suchen (OpenPlantBook)"
+          },
+          "data_description": {
+            "tag": "Beim Scannen dieses Tags öffnet sich die Pflanze. Optional.",
+            "species_search": "Z. B. \"monstera\". Optional, braucht die OpenPlantBook-Integration."
+          }
+        },
+        "reconfigure": {
+          "title": "Pflanze bearbeiten",
+          "description": "Aktuelle Art: {species}. Suche leer lassen, um sie zu behalten.",
+          "data": {
+            "name": "Name",
+            "tag": "NFC-Tag",
+            "species_search": "Art suchen (OpenPlantBook)"
+          }
+        },
+        "species": {
+          "title": "Art auswählen",
+          "data": {
+            "species": "Art"
+          }
+        },
+        "care": {
+          "title": "Pflegeintervalle",
+          "description": "Vorausgefüllt von einer Pflanze derselben Art, falls vorhanden.",
+          "data": {
+            "water_interval": "Gießen alle",
+            "fertilize_interval": "Düngen alle"
+          }
+        }
+      },
+      "error": {
+        "invalid_tag": "Diese Entität ist kein NFC-Tag.",
+        "tag_in_use": "Dieser Tag gehört schon zu einer anderen Pflanze.",
+        "openplantbook_missing": "Die OpenPlantBook-Integration ist nicht eingerichtet.",
+        "species_not_found": "OpenPlantBook hat dazu nichts gefunden."
+      },
+      "abort": {
+        "reconfigure_successful": "Pflanze aktualisiert."
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "last_watered": { "name": "Zuletzt gegossen" },
+      "last_fertilized": { "name": "Zuletzt gedüngt" },
+      "next_watering": { "name": "Nächstes Gießen" },
+      "next_fertilizing": { "name": "Nächstes Düngen" },
+      "species": { "name": "Art" },
+      "last_scanned": { "name": "Zuletzt gescannt" },
+      "plants_need_water": { "name": "Pflanzen brauchen Wasser" },
+      "plants_need_fertilizer": { "name": "Pflanzen brauchen Dünger" }
+    },
+    "binary_sensor": {
+      "needs_water": { "name": "Braucht Wasser" },
+      "needs_fertilizer": { "name": "Braucht Dünger" }
+    },
+    "button": {
+      "water": { "name": "Gegossen" },
+      "fertilize": { "name": "Gedüngt" }
+    },
+    "number": {
+      "water_interval": { "name": "Gießintervall" },
+      "fertilize_interval": { "name": "Düngeintervall" }
+    }
+  },
+  "exceptions": {
+    "no_plants": {
+      "message": "Das Ziel enthält keine Plant-Care-Pflanze."
+    }
+  },
+  "services": {
+    "log_care": {
+      "name": "Pflege eintragen",
+      "description": "Trägt Gießen und/oder Düngen für die Ziel-Pflanzen ein (Pflanzen-Geräte, ihre Entitäten, Bereiche, Etagen oder Labels).",
+      "fields": {
+        "kind": { "name": "Pflege", "description": "water, fertilize oder both." },
+        "when": { "name": "Zeitpunkt", "description": "Standard: jetzt." }
+      }
+    },
+    "refresh_species": {
+      "name": "Arten aktualisieren",
+      "description": "Lädt die OpenPlantBook-Daten aller Pflanzen neu."
+    }
+  }
+}

@@ -1,0 +1,21 @@
+log_care:
+  target:
+    device:
+      integration: plant_care
+    entity:
+      integration: plant_care
+  fields:
+    kind:
+      required: true
+      default: water
+      selector:
+        select:
+          options:
+            - water
+            - fertilize
+            - both
+    when:
+      selector:
+        datetime:
+
+refresh_species:

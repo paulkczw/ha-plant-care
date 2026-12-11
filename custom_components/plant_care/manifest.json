@@ -1,0 +1,14 @@
+{
+  "domain": "plant_care",
+  "name": "Plant Care",
+  "after_dependencies": ["openplantbook", "tag"],
+  "codeowners": ["@paulkczw"],
+  "config_flow": true,
+  "documentation": "https://github.com/paulkczw/ha-plant-care",
+  "integration_type": "hub",
+  "iot_class": "calculated",
+  "issue_tracker": "https://github.com/paulkczw/ha-plant-care/issues",
+  "requirements": [],
+  "single_config_entry": true,
+  "version": "0.1.0"
+}

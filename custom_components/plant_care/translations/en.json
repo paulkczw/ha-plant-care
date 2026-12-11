@@ -1,0 +1,125 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Plant Care",
+        "description": "Default intervals for new plants. Plants are added afterwards with \"Add plant\".",
+        "data": {
+          "water_interval": "Water every",
+          "fertilize_interval": "Fertilize every"
+        }
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "Plant Care is already set up. Add plants to the existing entry."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Default intervals",
+        "data": {
+          "water_interval": "Water every",
+          "fertilize_interval": "Fertilize every"
+        }
+      }
+    }
+  },
+  "config_subentries": {
+    "plant": {
+      "initiate_flow": {
+        "user": "Add plant"
+      },
+      "entry_type": "Plant",
+      "step": {
+        "user": {
+          "title": "Add plant",
+          "data": {
+            "name": "Name",
+            "tag": "NFC tag",
+            "species_search": "Search species (OpenPlantBook)"
+          },
+          "data_description": {
+            "tag": "Scanning this tag opens the plant. Optional.",
+            "species_search": "E.g. \"monstera\". Optional; needs the OpenPlantBook integration."
+          }
+        },
+        "reconfigure": {
+          "title": "Edit plant",
+          "description": "Current species: {species}. Leave the search empty to keep it.",
+          "data": {
+            "name": "Name",
+            "tag": "NFC tag",
+            "species_search": "Search species (OpenPlantBook)"
+          }
+        },
+        "species": {
+          "title": "Choose species",
+          "data": {
+            "species": "Species"
+          }
+        },
+        "care": {
+          "title": "Care intervals",
+          "description": "Prefilled from a plant of the same species if there is one.",
+          "data": {
+            "water_interval": "Water every",
+            "fertilize_interval": "Fertilize every"
+          }
+        }
+      },
+      "error": {
+        "invalid_tag": "This entity is not an NFC tag.",
+        "tag_in_use": "This tag already belongs to another plant.",
+        "openplantbook_missing": "The OpenPlantBook integration is not set up.",
+        "species_not_found": "OpenPlantBook found nothing for this search."
+      },
+      "abort": {
+        "reconfigure_successful": "Plant updated."
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "last_watered": { "name": "Last watered" },
+      "last_fertilized": { "name": "Last fertilized" },
+      "next_watering": { "name": "Next watering" },
+      "next_fertilizing": { "name": "Next fertilizing" },
+      "species": { "name": "Species" },
+      "last_scanned": { "name": "Last scanned" },
+      "plants_need_water": { "name": "Plants needing water" },
+      "plants_need_fertilizer": { "name": "Plants needing fertilizer" }
+    },
+    "binary_sensor": {
+      "needs_water": { "name": "Needs water" },
+      "needs_fertilizer": { "name": "Needs fertilizer" }
+    },
+    "button": {
+      "water": { "name": "Watered" },
+      "fertilize": { "name": "Fertilized" }
+    },
+    "number": {
+      "water_interval": { "name": "Watering interval" },
+      "fertilize_interval": { "name": "Fertilizing interval" }
+    }
+  },
+  "exceptions": {
+    "no_plants": {
+      "message": "The target contains no Plant Care plant."
+    }
+  },
+  "services": {
+    "log_care": {
+      "name": "Log care",
+      "description": "Records watering and/or fertilizing for the targeted plants (plant devices, their entities, areas, floors or labels).",
+      "fields": {
+        "kind": { "name": "Care", "description": "water, fertilize or both." },
+        "when": { "name": "When", "description": "Defaults to now." }
+      }
+    },
+    "refresh_species": {
+      "name": "Refresh species",
+      "description": "Fetches OpenPlantBook data for all plants again."
+    }
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "entity": {
+    "sensor": {
+      "last_watered": { "default": "mdi:watering-can" },
+      "last_fertilized": { "default": "mdi:sprout" },
+      "next_watering": { "default": "mdi:calendar-clock" },
+      "next_fertilizing": { "default": "mdi:calendar-clock" },
+      "species": { "default": "mdi:flower" },
+      "last_scanned": { "default": "mdi:nfc-variant" },
+      "plants_need_water": { "default": "mdi:water-alert" },
+      "plants_need_fertilizer": { "default": "mdi:sprout-outline" }
+    },
+    "binary_sensor": {
+      "needs_water": { "default": "mdi:water-check", "state": { "on": "mdi:water-alert" } },
+      "needs_fertilizer": { "default": "mdi:sprout", "state": { "on": "mdi:sprout-outline" } }
+    },
+    "button": {
+      "water": { "default": "mdi:watering-can" },
+      "fertilize": { "default": "mdi:sprout" }
+    },
+    "number": {
+      "water_interval": { "default": "mdi:water-sync" },
+      "fertilize_interval": { "default": "mdi:calendar-sync" }
+    }
+  },
+  "services": {
+    "log_care": { "service": "mdi:watering-can" },
+    "refresh_species": { "service": "mdi:refresh" }
+  }
+}
