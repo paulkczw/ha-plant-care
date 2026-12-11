@@ -1,6 +1,11 @@
 # Plant Care
 
+[![HACS][hacs-badge]][hacs-url]
+[![License][license-badge]][license-url]
+
 A Home Assistant custom integration to keep track of watering and fertilizing your house plants, with NFC tags and [OpenPlantBook](https://open.plantbook.io/) species data.
+
+[![Open your Home Assistant instance and open a repository inside the Home Assistant Community Store.][hacs-install-badge]][hacs-install-url]
 
 Every plant is one entry in the UI. Adding, renaming or removing a plant creates, renames or removes its device and all its entities: no helpers, no per-plant automations.
 
@@ -25,13 +30,18 @@ Every plant is one entry in the UI. Adding, renaming or removing a plant creates
 
 ## Installation
 
-HACS: add this repository as a custom repository (type *Integration*), install **Plant Care**, restart Home Assistant.
+HACS: click the button below (or add this repository as a custom repository, type *Integration*), install **Plant Care**, restart Home Assistant.
+
+[![Open your Home Assistant instance and open a repository inside the Home Assistant Community Store.][hacs-install-badge]][hacs-install-url]
 
 Manual: copy `custom_components/plant_care` into your `config/custom_components/` and restart.
 
 ## Setup
 
 1. **Settings → Devices & services → Add integration → Plant Care**, set the default intervals.
+
+   [![Open your Home Assistant instance and start setting up Plant Care.][config-flow-badge]][config-flow-url]
+
 2. On the Plant Care entry, **Add plant**: name, NFC tag (optional), species search (optional), intervals.
 3. Rename or change a plant with the plant's **Reconfigure** menu; remove it with **Delete**. Entity ids stay the same on rename.
 
@@ -90,3 +100,12 @@ uv venv --python 3.13 .venv
 uv pip install --python .venv -r requirements_test.txt
 .venv/bin/python -m pytest
 ```
+
+[hacs-badge]: https://img.shields.io/badge/HACS-Custom-41BDF5.svg
+[hacs-url]: https://hacs.xyz/
+[license-badge]: https://img.shields.io/badge/license-EUPL--1.2-blue
+[license-url]: https://github.com/paulkczw/ha-plant-care/blob/main/LICENSE
+[hacs-install-badge]: https://my.home-assistant.io/badges/hacs_repository.svg
+[hacs-install-url]: https://my.home-assistant.io/redirect/hacs_repository/?owner=paulkczw&repository=ha-plant-care&category=integration
+[config-flow-badge]: https://my.home-assistant.io/badges/config_flow_start.svg
+[config-flow-url]: https://my.home-assistant.io/redirect/config_flow_start/?domain=plant_care
