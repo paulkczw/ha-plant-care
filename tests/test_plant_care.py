@@ -26,7 +26,7 @@ from pytest_homeassistant_custom_component.common import (
 
 from custom_components.plant_care.const import DOMAIN, EVENT_PLANT_SCANNED, SUBENTRY_PLANT
 
-from .conftest import TAG_ALOE
+from .conftest import TAG_ALOE, TAG_ALOE_2
 
 
 def plant_device(hass: HomeAssistant, entry: MockConfigEntry, name: str) -> dr.DeviceEntry:
@@ -118,16 +118,20 @@ async def test_tag_scan(hass: HomeAssistant, setup: MockConfigEntry) -> None:
         context=Context(user_id="paul"),
     )
     hass.bus.async_fire("tag_scanned", {"tag_id": "other", "device_id": "phone"})
+    hass.bus.async_fire("tag_scanned", {"tag_id": TAG_ALOE_2, "device_id": "phone"})
     await hass.async_block_till_done()
 
-    assert len(events) == 1
+    assert len(events) == 2
+    assert events[1].data["name"] == "Aloe"
+    assert events[1].data["tag_id"] == TAG_ALOE_2
     assert events[0].data["name"] == "Aloe"
     assert events[0].data["scanned_by_device_id"] == "phone"
     assert events[0].context.user_id == "paul"
 
     scanned = hass.states.get("sensor.plant_care_last_scanned")
     assert scanned.state == "Aloe"
-    assert scanned.attributes["user_id"] == "paul"
+    assert scanned.attributes["tag_id"] == TAG_ALOE_2
+    assert scanned.attributes["scanned_by_device_id"] == "phone"
     assert scanned.attributes["device_id"] == plant_device(hass, setup, "Aloe").id
     assert scanned.attributes["entities"]["last_watered"] == "sensor.aloe_last_watered"
     assert scanned.attributes["entities"]["water"] == "button.aloe_watered"
@@ -157,13 +161,19 @@ async def test_add_plant_with_species(hass: HomeAssistant, setup: MockConfigEntr
 
     # tag of another plant is rejected
     result = await hass.config_entries.subentries.async_configure(
-        result["flow_id"], {"name": "Monstera 2", "tag": "tag.plant_aloe"}
+        result["flow_id"], {"name": "Monstera 2", "tag": ["tag.plant_new", "tag.plant_aloe_2"]}
     )
     assert result["errors"] == {"tag": "tag_in_use"}
 
+    area = ar.async_get(hass).async_create("Schlafzimmer")
     result = await hass.config_entries.subentries.async_configure(
         result["flow_id"],
-        {"name": "Monstera 2", "tag": "tag.plant_new", "species_search": "monstera"},
+        {
+            "name": "Monstera 2",
+            "area_id": area.id,
+            "tag": ["tag.plant_new", "tag.plant_new_2"],
+            "species_search": "monstera",
+        },
     )
     assert result["step_id"] == "species"
     result = await hass.config_entries.subentries.async_configure(
@@ -181,9 +191,12 @@ async def test_add_plant_with_species(hass: HomeAssistant, setup: MockConfigEntr
 
     assert hass.states.get("number.monstera_2_watering_interval").state == "9"
     assert hass.states.get("sensor.monstera_2_species").state == "Monstera deliciosa"
-    hass.bus.async_fire("tag_scanned", {"tag_id": "new-tag"})
-    await hass.async_block_till_done()
-    assert hass.states.get("sensor.plant_care_last_scanned").state == "Monstera 2"
+    assert plant_device(hass, setup, "Monstera 2").area_id == area.id
+    for tag in ("new-tag", "new-tag-2"):
+        hass.states.async_set("sensor.plant_care_last_scanned", "x")
+        hass.bus.async_fire("tag_scanned", {"tag_id": tag})
+        await hass.async_block_till_done()
+        assert hass.states.get("sensor.plant_care_last_scanned").state == "Monstera 2"
 
 
 async def test_rename_and_remove(hass: HomeAssistant, setup: MockConfigEntry) -> None:
@@ -192,10 +205,21 @@ async def test_rename_and_remove(hass: HomeAssistant, setup: MockConfigEntry) ->
     )
     sid = next(s for s, sub in setup.subentries.items() if sub.title == "Aloe")
 
+    # area changed on the device directly is shown in the flow and kept
+    area = ar.async_get(hass).async_create("Bad")
+    dev_reg = dr.async_get(hass)
+    dev_reg.async_update_device(plant_device(hass, setup, "Aloe").id, area_id=area.id)
+
     result = await setup.start_subentry_reconfigure_flow(hass, sid)
     assert result["step_id"] == "reconfigure"
+    suggested = {
+        k.schema: (k.description or {}).get("suggested_value")
+        for k in result["data_schema"].schema
+    }
+    assert suggested["area_id"] == area.id
+    assert suggested["tag"] == ["tag.plant_aloe", "tag.plant_aloe_2"]
     result = await hass.config_entries.subentries.async_configure(
-        result["flow_id"], {"name": "Echte Aloe", "tag": "tag.plant_aloe"}
+        result["flow_id"], {"name": "Echte Aloe", "area_id": area.id, "tag": ["tag.plant_aloe"]}
     )
     result = await hass.config_entries.subentries.async_configure(
         result["flow_id"], {"water_interval": 21, "fertilize_interval": 28}
@@ -205,6 +229,11 @@ async def test_rename_and_remove(hass: HomeAssistant, setup: MockConfigEntry) ->
 
     # entity ids stay, device name and care log follow
     assert plant_device(hass, setup, "Echte Aloe").name == "Echte Aloe"
+    assert plant_device(hass, setup, "Echte Aloe").area_id == area.id
+    # removed tag no longer opens the plant
+    hass.bus.async_fire("tag_scanned", {"tag_id": TAG_ALOE_2})
+    await hass.async_block_till_done()
+    assert hass.states.get("sensor.plant_care_last_scanned").state != "Echte Aloe"
     assert hass.states.get("sensor.aloe_last_watered").state != STATE_UNKNOWN
 
     assert hass.config_entries.async_remove_subentry(setup, sid)

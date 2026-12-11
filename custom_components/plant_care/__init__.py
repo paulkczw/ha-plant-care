@@ -28,6 +28,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: PlantCareConfigEntry) ->
     await manager.async_setup()
     entry.runtime_data = manager
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    manager.async_sync_areas()
     entry.async_on_unload(entry.add_update_listener(_async_update_listener))
     entry.async_create_background_task(
         hass, manager.async_refresh_species(), f"{DOMAIN}_species"
@@ -54,4 +55,5 @@ async def _async_update_listener(
     if manager.structure() != before:
         await hass.config_entries.async_reload(entry.entry_id)
     else:
+        manager.async_sync_areas()
         manager.async_update()

@@ -17,7 +17,9 @@ from homeassistant.config_entries import (
 )
 from homeassistant.const import CONF_NAME
 from homeassistant.core import callback
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.selector import (
+    AreaSelector,
     EntitySelector,
     EntitySelectorConfig,
     NumberSelector,
@@ -33,7 +35,8 @@ from .const import (
     CONF_FERTILIZE_INTERVAL,
     CONF_SPECIES,
     CONF_SPECIES_DISPLAY,
-    CONF_TAG_ID,
+    CONF_AREA_ID,
+    CONF_TAG_IDS,
     CONF_WATER_INTERVAL,
     DEFAULT_FERTILIZE_INTERVAL,
     DEFAULT_WATER_INTERVAL,
@@ -130,25 +133,28 @@ class PlantSubentryFlow(ConfigSubentryFlow):
     def _reconfiguring(self) -> bool:
         return self.source == SOURCE_RECONFIGURE
 
-    def _tag_entity_for(self, tag_id: str | None) -> str | None:
-        if not tag_id:
-            return None
-        return next(
-            (
-                s.entity_id
-                for s in self.hass.states.async_all("tag")
-                if s.attributes.get("tag_id") == tag_id
-            ),
-            None,
-        )
+    def _tag_entities_for(self, tag_ids: list[str]) -> list[str]:
+        return [
+            s.entity_id
+            for s in self.hass.states.async_all("tag")
+            if s.attributes.get("tag_id") in tag_ids
+        ]
 
     def _tag_in_use(self, tag_id: str) -> bool:
         own = self._get_reconfigure_subentry().subentry_id if self._reconfiguring else None
         return any(
-            sub.data.get(CONF_TAG_ID) == tag_id
+            tag_id in (sub.data.get(CONF_TAG_IDS) or [])
             for sid, sub in self._get_entry().subentries.items()
             if sid != own
         )
+
+    def _device_area(self) -> str | None:
+        if not self._reconfiguring:
+            return self._data.get(CONF_AREA_ID)
+        device = dr.async_get(self.hass).async_get_device(
+            identifiers={(DOMAIN, self._get_reconfigure_subentry().subentry_id)}
+        )
+        return device.area_id if device else self._data.get(CONF_AREA_ID)
 
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
@@ -172,15 +178,19 @@ class PlantSubentryFlow(ConfigSubentryFlow):
         errors: dict[str, str] = {}
         if user_input is not None:
             self._name = user_input[CONF_NAME].strip()
-            tag_id = None
-            if tag_entity := user_input.get(CONF_TAG):
+            self._data[CONF_AREA_ID] = user_input.get(CONF_AREA_ID)
+            self._species_results = {}
+            tag_ids: list[str] = []
+            for tag_entity in user_input.get(CONF_TAG) or []:
                 state = self.hass.states.get(tag_entity)
                 tag_id = state.attributes.get("tag_id") if state else None
                 if not tag_id:
                     errors[CONF_TAG] = "invalid_tag"
                 elif self._tag_in_use(tag_id):
                     errors[CONF_TAG] = "tag_in_use"
-            self._data[CONF_TAG_ID] = tag_id
+                elif tag_id not in tag_ids:
+                    tag_ids.append(tag_id)
+            self._data[CONF_TAG_IDS] = tag_ids
 
             if search := (user_input.get(CONF_SPECIES_SEARCH) or "").strip():
                 if not self.hass.services.has_service(OPENPLANTBOOK, "search"):
@@ -205,11 +215,16 @@ class PlantSubentryFlow(ConfigSubentryFlow):
             {
                 vol.Required(CONF_NAME, default=self._name): TextSelector(),
                 vol.Optional(
+                    CONF_AREA_ID, description={"suggested_value": self._device_area()}
+                ): AreaSelector(),
+                vol.Optional(
                     CONF_TAG,
                     description={
-                        "suggested_value": self._tag_entity_for(self._data.get(CONF_TAG_ID))
+                        "suggested_value": self._tag_entities_for(
+                            self._data.get(CONF_TAG_IDS) or []
+                        )
                     },
-                ): EntitySelector(EntitySelectorConfig(domain="tag")),
+                ): EntitySelector(EntitySelectorConfig(domain="tag", multiple=True)),
                 vol.Optional(CONF_SPECIES_SEARCH): TextSelector(),
             }
         )
@@ -271,7 +286,8 @@ class PlantSubentryFlow(ConfigSubentryFlow):
         if user_input is not None:
             self._data.update({k: int(v) for k, v in user_input.items()})
             data = {
-                CONF_TAG_ID: self._data.get(CONF_TAG_ID),
+                CONF_TAG_IDS: self._data.get(CONF_TAG_IDS) or [],
+                CONF_AREA_ID: self._data.get(CONF_AREA_ID),
                 CONF_SPECIES: self._data.get(CONF_SPECIES),
                 CONF_SPECIES_DISPLAY: self._data.get(CONF_SPECIES_DISPLAY),
                 CONF_WATER_INTERVAL: self._data[CONF_WATER_INTERVAL],

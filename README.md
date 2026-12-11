@@ -18,7 +18,8 @@ Every plant is one entry in the UI. Adding, renaming or removing a plant creates
   - `button.<plant>_watered` / `_fertilized` (log care now)
   - `number.<plant>_watering_interval` / `_fertilizing_interval` (days)
   - `sensor.<plant>_species` with OpenPlantBook ranges (temperature, humidity, soil moisture, light) and picture, when a species is set
-- **NFC tags**: link a tag to a plant. A scan updates `sensor.plant_care_last_scanned` (attributes: plant device, all its entity ids, scanning phone, user) and fires the event `plant_care_scanned`.
+- **Rooms**: pick a room when adding a plant; it becomes the area of the plant device, so area/floor filters, targets and dashboards work. Moving the device in the UI later is kept.
+- **NFC tags**: link one or more tags to a plant. A scan updates `sensor.plant_care_last_scanned` (attributes: plant device, all its entity ids, scanning phone, user) and fires the event `plant_care_scanned`.
 - **Summary sensors** `sensor.plant_care_plants_needing_water` / `_fertilizer`: count, plus plant names and overdue days as attributes. One reminder automation covers all plants.
 - **Similar plants**: when you add a plant of a species you already have, its intervals are prefilled from the existing one.
 - **Action `plant_care.log_care`**: log water / fertilize / both for plants targeted by device, entity, area, floor or label, optionally backdated with `when`.
@@ -42,7 +43,7 @@ Manual: copy `custom_components/plant_care` into your `config/custom_components/
 
    [![Open your Home Assistant instance and start setting up Plant Care.][config-flow-badge]][config-flow-url]
 
-2. On the Plant Care entry, **Add plant**: name, NFC tag (optional), species search (optional), intervals.
+2. On the Plant Care entry, **Add plant**: name, room (optional), NFC tags (optional, several allowed), species search (optional), intervals.
 3. Rename or change a plant with the plant's **Reconfigure** menu; remove it with **Delete**. Entity ids stay the same on rename.
 
 Changing an interval through its `number` entity also updates the plant's configuration.

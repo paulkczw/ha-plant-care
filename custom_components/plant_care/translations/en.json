@@ -36,11 +36,12 @@
           "title": "Add plant",
           "data": {
             "name": "Name",
-            "tag": "NFC tag",
+            "area_id": "Room",
+            "tag": "NFC tags",
             "species_search": "Search species (OpenPlantBook)"
           },
           "data_description": {
-            "tag": "Scanning this tag opens the plant. Optional.",
+            "tag": "Scanning any of these tags opens the plant. Optional.",
             "species_search": "E.g. \"monstera\". Optional; needs the OpenPlantBook integration."
           }
         },
@@ -49,7 +50,8 @@
           "description": "Current species: {species}. Leave the search empty to keep it.",
           "data": {
             "name": "Name",
-            "tag": "NFC tag",
+            "area_id": "Room",
+            "tag": "NFC tags",
             "species_search": "Search species (OpenPlantBook)"
           }
         },
@@ -69,8 +71,8 @@
         }
       },
       "error": {
-        "invalid_tag": "This entity is not an NFC tag.",
-        "tag_in_use": "This tag already belongs to another plant.",
+        "invalid_tag": "An entity is not an NFC tag.",
+        "tag_in_use": "A tag already belongs to another plant.",
         "openplantbook_missing": "The OpenPlantBook integration is not set up.",
         "species_not_found": "OpenPlantBook found nothing for this search."
       },
@@ -81,26 +83,54 @@
   },
   "entity": {
     "sensor": {
-      "last_watered": { "name": "Last watered" },
-      "last_fertilized": { "name": "Last fertilized" },
-      "next_watering": { "name": "Next watering" },
-      "next_fertilizing": { "name": "Next fertilizing" },
-      "species": { "name": "Species" },
-      "last_scanned": { "name": "Last scanned" },
-      "plants_need_water": { "name": "Plants needing water" },
-      "plants_need_fertilizer": { "name": "Plants needing fertilizer" }
+      "last_watered": {
+        "name": "Last watered"
+      },
+      "last_fertilized": {
+        "name": "Last fertilized"
+      },
+      "next_watering": {
+        "name": "Next watering"
+      },
+      "next_fertilizing": {
+        "name": "Next fertilizing"
+      },
+      "species": {
+        "name": "Species"
+      },
+      "last_scanned": {
+        "name": "Last scanned"
+      },
+      "plants_need_water": {
+        "name": "Plants needing water"
+      },
+      "plants_need_fertilizer": {
+        "name": "Plants needing fertilizer"
+      }
     },
     "binary_sensor": {
-      "needs_water": { "name": "Needs water" },
-      "needs_fertilizer": { "name": "Needs fertilizer" }
+      "needs_water": {
+        "name": "Needs water"
+      },
+      "needs_fertilizer": {
+        "name": "Needs fertilizer"
+      }
     },
     "button": {
-      "water": { "name": "Watered" },
-      "fertilize": { "name": "Fertilized" }
+      "water": {
+        "name": "Watered"
+      },
+      "fertilize": {
+        "name": "Fertilized"
+      }
     },
     "number": {
-      "water_interval": { "name": "Watering interval" },
-      "fertilize_interval": { "name": "Fertilizing interval" }
+      "water_interval": {
+        "name": "Watering interval"
+      },
+      "fertilize_interval": {
+        "name": "Fertilizing interval"
+      }
     }
   },
   "exceptions": {
@@ -113,8 +143,14 @@
       "name": "Log care",
       "description": "Records watering and/or fertilizing for the targeted plants (plant devices, their entities, areas, floors or labels).",
       "fields": {
-        "kind": { "name": "Care", "description": "water, fertilize or both." },
-        "when": { "name": "When", "description": "Defaults to now." }
+        "kind": {
+          "name": "Care",
+          "description": "water, fertilize or both."
+        },
+        "when": {
+          "name": "When",
+          "description": "Defaults to now."
+        }
       }
     },
     "refresh_species": {

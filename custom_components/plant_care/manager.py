@@ -18,7 +18,8 @@ from homeassistant.util import dt as dt_util
 from .const import (
     CONF_SPECIES,
     CONF_SPECIES_DISPLAY,
-    CONF_TAG_ID,
+    CONF_AREA_ID,
+    CONF_TAG_IDS,
     DOMAIN,
     EVENT_PLANT_SCANNED,
     EVENT_TAG_SCANNED,
@@ -40,7 +41,7 @@ class Plant:
 
     plant_id: str
     name: str
-    tag_id: str | None
+    tag_ids: list[str]
     species: str | None
     species_display: str | None
     intervals: dict[str, int]
@@ -114,7 +115,7 @@ class PlantCareManager:
             plants[sid] = Plant(
                 plant_id=sid,
                 name=sub.title,
-                tag_id=sub.data.get(CONF_TAG_ID),
+                tag_ids=list(sub.data.get(CONF_TAG_IDS) or []),
                 species=sub.data.get(CONF_SPECIES),
                 species_display=sub.data.get(CONF_SPECIES_DISPLAY),
                 intervals={k: int(sub.data[INTERVAL_KEYS[k]]) for k in KINDS},
@@ -130,9 +131,31 @@ class PlantCareManager:
     def structure(self) -> dict[str, tuple]:
         """Fields that require entity re-creation when they change."""
         return {
-            sid: (p.name, p.tag_id, p.species, p.species_display)
+            sid: (p.name, tuple(p.tag_ids), p.species, p.species_display)
             for sid, p in self.plants.items()
         }
+
+    @callback
+    def async_sync_areas(self) -> None:
+        """Apply the area chosen in the plant flow to the plant device.
+
+        Only a changed flow value is applied, so an area set later on the
+        device itself is kept.
+        """
+        dev_reg = dr.async_get(self.hass)
+        for sid, sub in self.entry.subentries.items():
+            if sid not in self.plants or CONF_AREA_ID not in sub.data:
+                continue
+            area_id = sub.data[CONF_AREA_ID]
+            log = self._data["plants"].setdefault(sid, {})
+            if log.get("area_applied", "unset") == area_id:
+                continue
+            device = dev_reg.async_get_device(identifiers={(DOMAIN, sid)})
+            if device is None:
+                continue
+            dev_reg.async_update_device(device.id, area_id=area_id)
+            log["area_applied"] = area_id
+            self._save()
 
     @callback
     def async_update(self) -> None:
@@ -208,7 +231,7 @@ class PlantCareManager:
     @callback
     def _async_handle_tag(self, event: Event) -> None:
         tag_id = event.data.get("tag_id")
-        plant = next((p for p in self.plants.values() if p.tag_id == tag_id), None)
+        plant = next((p for p in self.plants.values() if tag_id in p.tag_ids), None)
         if plant is None:
             return
         scan = {

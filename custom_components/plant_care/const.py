@@ -9,7 +9,8 @@ PLATFORMS = [Platform.BINARY_SENSOR, Platform.BUTTON, Platform.NUMBER, Platform.
 
 SUBENTRY_PLANT = "plant"
 
-CONF_TAG_ID = "tag_id"
+CONF_TAG_IDS = "tag_ids"
+CONF_AREA_ID = "area_id"
 CONF_SPECIES = "species"
 CONF_SPECIES_DISPLAY = "species_display"
 CONF_WATER_INTERVAL = "water_interval"
