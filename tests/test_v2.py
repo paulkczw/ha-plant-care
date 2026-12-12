@@ -168,3 +168,17 @@ async def test_current_plant_select(hass: HomeAssistant, setup: MockConfigEntry)
     assert state.attributes["entities"]["photo"] == "image.monstera_photo"
     # OpenPlantBook picture is used without an own photo
     assert hass.states.get("image.monstera_photo").state != "unknown"
+
+
+async def test_stale_entities_removed(hass: HomeAssistant, entry: MockConfigEntry, openplantbook) -> None:
+    entry.add_to_hass(hass)
+    reg = er.async_get(hass)
+    sid = next(iter(entry.subentries))
+    stale = reg.async_get_or_create(
+        "button", DOMAIN, f"{sid}_water", config_entry=entry,
+        config_subentry_id=sid, suggested_object_id="aloe_gegossen",
+    )
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    assert reg.async_get(stale.entity_id) is None
+    assert reg.async_get("button.aloe_watered")
